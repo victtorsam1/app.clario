@@ -1,0 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", sans-serif;
+
+  --color-teal-50: #E1F5EE;
+  --color-teal-100: #9FE1CB;
+  --color-teal-400: #1D9E75;
+  --color-teal-600: #0F6E56;
+  --color-teal-800: #085041;
+  --color-teal-900: #04342C;
+
+  --color-gray-50: #F8F7F4;
+  --color-gray-100: #EFEFEB;
+  --color-gray-200: #DDDDD8;
+  --color-gray-400: #888780;
+  --color-gray-600: #5F5E5A;
+  --color-gray-800: #2C2C2A;
+
+  --color-coral-50: #FAECE7;
+  --color-coral-400: #D85A30;
+  --color-coral-600: #993C1D;
+
+  --color-amber-50: #FAEEDA;
+  --color-amber-400: #BA7517;
+
+  --color-blue-50: #E6F1FB;
+  --color-blue-400: #378ADD;
+  --color-blue-600: #185FA5;
+
+  --color-red-50: #FCEBEB;
+  --color-red-400: #E24B4A;
+
+  --color-green-50: #EAF3DE;
+  --color-green-400: #639922;
+}
+
+@layer base {
+  body {
+    @apply font-sans bg-gray-50 text-gray-800;
+  }
+}
+
+.patient-avatar {
+  @apply flex items-center justify-center font-display font-bold text-white rounded-full;
+}
+
