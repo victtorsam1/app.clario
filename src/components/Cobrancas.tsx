@@ -26,17 +26,41 @@ export function Cobrancas() {
   
   const [formData, setFormData] = useState({
     patientId: '',
+    appointmentId: '',
     treatment: '',
     parcels: '5',
     value: '',
     dueDate: new Date().toISOString().split('T')[0]
   });
 
+  const handlePatientChange = (patientId: string) => {
+    setFormData({ ...formData, patientId, appointmentId: '', treatment: '', value: '' });
+  };
+
+  const handleAppointmentChange = (appId: string) => {
+    const app = appointments.find(a => a.id === Number(appId));
+    if (app) {
+      setFormData({
+        ...formData,
+        appointmentId: appId,
+        treatment: app.procedure,
+        value: (app.value || 0).toString()
+      });
+    }
+  };
+
+  const pendingAppointments = appointments.filter(a => 
+    a.patientId === Number(formData.patientId) && 
+    (a.paymentStatus === 'Pendente' || a.paymentStatus === undefined) &&
+    a.status === 'Finalizado'
+  );
+
   const handleEditPlan = (e: React.MouseEvent, plan: InstallmentPlan) => {
     e.stopPropagation(); // Avoid opening details modal
     setEditingPlan(plan);
     setFormData({
       patientId: plan.patientId.toString(),
+      appointmentId: plan.appointmentId?.toString() || '',
       treatment: plan.treatment,
       parcels: plan.parcelsCount.toString(),
       value: plan.totalValue.toString(),
@@ -48,7 +72,7 @@ export function Cobrancas() {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setEditingPlan(null);
-    setFormData({ patientId: '', treatment: '', parcels: '5', value: '', dueDate: new Date().toISOString().split('T')[0] });
+    setFormData({ patientId: '', appointmentId: '', treatment: '', parcels: '5', value: '', dueDate: new Date().toISOString().split('T')[0] });
   };
 
   // Calculate schedule for a plan
@@ -80,7 +104,6 @@ export function Cobrancas() {
   };
 
   // Calculate Stats
-  const activePendings = installments.filter(i => i.status !== 'Quitado').length;
   const overdueCount = installments.filter(i => i.status === 'Atrasado').length;
   
   const currentMonth = new Date().getMonth();
@@ -94,7 +117,7 @@ export function Cobrancas() {
 
   // Combine Inadimplentes from Patients + Active Installments
   const inadimplentePatients = patients
-    .filter(p => p.status === 'Inadimplente')
+    .filter(p => p.status === 'Inadimplente' && !installments.some(i => i.patientId === p.id && i.status !== 'Quitado'))
     .map(p => {
       const pendingAppointment = appointments.find(a => a.patientId === p.id && a.paymentStatus === 'Pendente');
       return {
@@ -165,6 +188,7 @@ export function Cobrancas() {
     if (editingPlan) {
       updateInstallmentPlan(editingPlan.id, {
         patientId: Number(formData.patientId),
+        appointmentId: formData.appointmentId ? Number(formData.appointmentId) : undefined,
         patientName: patientName,
         treatment: formData.treatment,
         totalValue: Number(formData.value),
@@ -174,6 +198,7 @@ export function Cobrancas() {
     } else {
       addInstallmentPlan({
         patientId: Number(formData.patientId),
+        appointmentId: formData.appointmentId ? Number(formData.appointmentId) : undefined,
         patientName: patientName,
         treatment: formData.treatment,
         totalValue: Number(formData.value),
@@ -429,12 +454,30 @@ export function Cobrancas() {
             label="Paciente *"
             required
             value={formData.patientId}
-            onChange={(e) => setFormData({...formData, patientId: e.target.value})}
+            onChange={(e) => handlePatientChange(e.target.value)}
             options={[
               { value: '', label: 'Selecione um paciente...' },
               ...patients.map(p => ({ value: p.id.toString(), label: p.nome }))
             ]}
           />
+
+          {pendingAppointments.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-widest pl-1 font-sans">Agendamento Pendente</label>
+              <select 
+                className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 outline-none focus:border-teal-400 focus:bg-white transition-all font-bold text-sm"
+                value={formData.appointmentId}
+                onChange={(e) => handleAppointmentChange(e.target.value)}
+              >
+                <option value="">Nenhum agendamento vinculado</option>
+                {pendingAppointments.map(app => (
+                  <option key={app.id} value={app.id}>{app.date} - {app.procedure} (R$ {app.value})</option>
+                ))}
+              </select>
+              <p className="text-[10px] text-gray-400 italic pl-1">Vincular evita duplicar valores no financeiro.</p>
+            </div>
+          )}
+
           <Input 
             label="Tratamento *"
             required

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, Search, Eye, Trash2, ClipboardList, Activity, Check } from 'lucide-react';
+import { Plus, Search, Eye, Trash2, ClipboardList, Activity, Check, Image as ImageIcon, Camera, Download, Trash, Trash2 as TrashIcon } from 'lucide-react';
 import { motion } from 'motion/react';
+import Fuse from 'fuse.js';
 import { Button, Badge, Card, Modal, cn, Input, Select } from './UI';
 import { useApp } from '../context/AppContext';
 import { Patient } from '../types';
@@ -8,13 +9,13 @@ import { Odontogram } from './Odontogram';
 import { analyzePatientCase } from '../services/geminiService';
 
 export function Patients() {
-  const { patients, addPatient, deletePatient, updatePatientHistory, updateToothStatus, updateAnamnese } = useApp();
+  const { patients, addPatient, deletePatient, updatePatientHistory, updateToothStatus, updateAnamnese, addPatientMedia, deletePatientMedia } = useApp();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'All' | 'Ativo' | 'Inativo' | 'Inadimplente'>('All');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'history' | 'odontogram' | 'anamnese'>('history');
+  const [activeTab, setActiveTab] = useState<'history' | 'odontogram' | 'anamnese' | 'gallery'>('history');
   
   // AI State
   const [aiAnalysis, setAiAnalysis] = useState<{ summary: string, priorities: string[], patientSpeech: string } | null>(null);
@@ -65,6 +66,28 @@ export function Patients() {
     setIsModalOpen(false);
     setEditingPatient(null);
     setFormData({ nome: '', tel: '', birthDate: '', trat: '', status: 'Ativo' });
+    setPhoneError('');
+  };
+
+  const [phoneError, setPhoneError] = useState('');
+
+  const formatBrazilianPhone = (value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 11);
+    if (digits.length <= 2) return digits;
+    if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+    if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  };
+
+  const validatePhone = (value: string) => {
+    const digits = value.replace(/\D/g, '');
+    const isValid = digits.length === 10 || digits.length === 11;
+    if (!isValid) {
+      setPhoneError('Formato inválido. Use (DD) 9XXXX-XXXX');
+      return false;
+    }
+    setPhoneError('');
+    return true;
   };
 
   // Evolution State
@@ -74,13 +97,43 @@ export function Patients() {
   });
   const [isAddingEvolution, setIsAddingEvolution] = useState(false);
 
-  const filteredPatients = useMemo(() => {
-    return patients.filter(p => {
-      const matchSearch = p.nome.toLowerCase().includes(search.toLowerCase()) || p.tel.includes(search);
-      const matchFilter = filter === 'All' || p.status === filter;
-      return matchSearch && matchFilter;
+  const normalizedPatients = useMemo(() => {
+    return patients.map(p => ({
+      ...p,
+      // Create a search-friendly name without accents
+      searchName: p.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    }));
+  }, [patients]);
+
+  const fuse = useMemo(() => {
+    return new Fuse(normalizedPatients, {
+      keys: ['nome', 'searchName', 'tel'],
+      threshold: 0.35, // Balanced sensitivity for typos
+      distance: 100,
+      minMatchCharLength: 1,
+      ignoreLocation: true,
+      includeMatches: true
     });
-  }, [patients, search, filter]);
+  }, [normalizedPatients]);
+
+  const filteredPatients = useMemo(() => {
+    let resultItems = normalizedPatients;
+
+    if (search.trim()) {
+      const searchLower = search.toLowerCase();
+      const normalizedQuery = search.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      
+      // We try exact matching first, then fuzzy
+      const fuzzyResults = fuse.search(normalizedQuery);
+      resultItems = fuzzyResults.map(r => r.item);
+    }
+
+    if (filter !== 'All') {
+      resultItems = resultItems.filter(p => p.status === filter);
+    }
+
+    return resultItems;
+  }, [normalizedPatients, search, filter, fuse]);
 
   const handleAddEvolution = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +152,7 @@ export function Patients() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.nome || !formData.tel) return;
+    if (!validatePhone(formData.tel)) return;
 
     if (editingPatient) {
       useApp().updatePatient(editingPatient.id, {
@@ -268,11 +322,16 @@ export function Patients() {
               <label className="text-xs font-bold text-gray-400 uppercase tracking-widest pl-1">WhatsApp *</label>
               <input 
                 required
-                className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 outline-none focus:border-teal-400 focus:bg-white transition-all font-medium text-sm"
+                className={cn(
+                  "w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 outline-none focus:border-teal-400 focus:bg-white transition-all font-medium text-sm",
+                  phoneError && "border-red-300 focus:border-red-400"
+                )}
                 placeholder="(31) 99999-9999"
                 value={formData.tel}
-                onChange={(e) => setFormData({...formData, tel: e.target.value})}
+                onChange={(e) => setFormData({...formData, tel: formatBrazilianPhone(e.target.value)})}
+                onBlur={(e) => validatePhone(e.target.value)}
               />
+              {phoneError && <p className="text-[10px] text-red-500 font-bold ml-1">{phoneError}</p>}
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-gray-400 uppercase tracking-widest pl-1">Data de Nascimento</label>
@@ -360,6 +419,15 @@ export function Patients() {
                   )}
                 >
                   <Activity size={14} className="rotate-90" /> ANAMNESE
+                </button>
+                <button 
+                  onClick={() => setActiveTab('gallery')}
+                  className={cn(
+                    "flex flex-1 md:flex-none items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-black transition-all whitespace-nowrap",
+                    activeTab === 'gallery' ? "bg-white text-teal-600 shadow-sm" : "text-gray-400 hover:text-gray-600"
+                  )}
+                >
+                  <ImageIcon size={14} /> GALERIA
                 </button>
               </div>
             </div>
@@ -499,7 +567,7 @@ export function Patients() {
                   <Button className="w-full justify-center py-3" variant="ghost" onClick={() => setIsViewModalOpen(false)}>Fechar Mapa Dental</Button>
                 </div>
               </div>
-            ) : (
+            ) : activeTab === 'anamnese' ? (
               <div className="space-y-6 text-left">
                 <div className="bg-gray-50 p-6 rounded-[32px] border border-gray-100">
                   <div className="flex items-center justify-between mb-6">
@@ -577,6 +645,72 @@ export function Patients() {
                       <Button type="submit" variant="teal" className="flex-1 shadow-lg shadow-teal-100">Atualizar Anamnese</Button>
                     </div>
                   </form>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-6 text-left">
+                <div className="flex justify-between items-center bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-white rounded-lg shadow-sm">
+                      <ImageIcon size={18} className="text-teal-600" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-gray-800 uppercase tracking-widest">Galeria de Mídia</p>
+                      <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-none mt-0.5">Exames e Fotos Clínicas</p>
+                    </div>
+                  </div>
+                  <label className="bg-teal-600 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-teal-700 transition-colors shadow-lg shadow-teal-100">
+                    <input 
+                      type="file" 
+                      className="hidden" 
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          // Simulação de upload
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            addPatientMedia(selectedPatient.id, {
+                              url: event.target?.result as string,
+                              type: 'photo',
+                              date: new Date().toLocaleDateString('pt-BR'),
+                              label: 'Nova captura'
+                            });
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    />
+                    <div className="flex items-center gap-2">
+                       <Camera size={14} /> ADICIONAR
+                    </div>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                  {selectedPatient.media && selectedPatient.media.length > 0 ? (
+                    selectedPatient.media.map((item) => (
+                      <div key={item.id} className="group relative rounded-2xl overflow-hidden border border-gray-100 aspect-square bg-gray-100">
+                        <img src={item.url} alt={item.label} className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
+                          <p className="text-[10px] font-black text-white uppercase tracking-widest">{item.date}</p>
+                          <div className="flex gap-2">
+                            <button className="p-2 bg-white/20 rounded-lg text-white hover:bg-white/40 transition-colors">
+                              <Download size={14} />
+                            </button>
+                            <button onClick={() => deletePatientMedia(selectedPatient.id, item.id)} className="p-2 bg-red-500/20 rounded-lg text-red-100 hover:bg-red-500/40 transition-colors">
+                              <Trash size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="col-span-full py-12 flex flex-col items-center justify-center text-gray-300 border-2 border-dashed border-gray-100 rounded-[32px]">
+                      <ImageIcon size={32} className="mb-2 opacity-20" />
+                      <p className="text-xs font-bold uppercase tracking-widest">Nenhuma imagem enviada</p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

@@ -11,7 +11,13 @@ import {
   DocumentTemplate,
   GeneratedDocument,
   Anamnese,
-  Budget
+  Procedure,
+  LabWork,
+  WaitlistItem,
+  Budget,
+  PatientMedia,
+  CRMCampaign,
+  Professional
 } from '../types';
 import { INITIAL_PATIENTS, INITIAL_APPOINTMENTS, INITIAL_TRANSACTIONS } from '../data/mockData';
 
@@ -27,6 +33,7 @@ interface AppContextType {
   deletePatient: (id: number) => void;
   addAppointment: (appointment: Omit<Appointment, 'id'>) => void;
   updateAppointment: (id: number, data: Partial<Appointment>) => void;
+  deleteAppointment: (id: number) => void;
   updateAppointmentStatus: (id: number, status: Appointment['status'] | 'Finalizado') => void;
   confirmPayment: (id: number) => void;
   addTransaction: (transaction: Omit<Transaction, 'id'>) => void;
@@ -52,6 +59,31 @@ interface AppContextType {
   addBudget: (budget: Omit<Budget, 'id'>) => void;
   updateBudget: (id: number, data: Partial<Budget>) => void;
   deleteBudget: (id: number) => void;
+  // Media
+  addPatientMedia: (patientId: number, media: Omit<PatientMedia, 'id'>) => void;
+  deletePatientMedia: (patientId: number, mediaId: string) => void;
+  // CRM
+  campaigns: CRMCampaign[];
+  updateCampaign: (id: string, data: Partial<CRMCampaign>) => void;
+  // Professionals
+  professionals: Professional[];
+  addProfessional: (prof: Omit<Professional, 'id'>) => void;
+  updateProfessional: (id: string, data: Partial<Professional>) => void;
+  deleteProfessional: (id: string) => void;
+  // Procedures
+  procedures: Procedure[];
+  addProcedure: (procedure: Omit<Procedure, 'id'>) => void;
+  updateProcedure: (id: number, data: Partial<Procedure>) => void;
+  deleteProcedure: (id: number) => void;
+  // Lab Works
+  labWorks: LabWork[];
+  addLabWork: (labWork: Omit<LabWork, 'id'>) => void;
+  updateLabWork: (id: number, data: Partial<LabWork>) => void;
+  deleteLabWork: (id: number) => void;
+  // Waitlist
+  waitlist: WaitlistItem[];
+  addToWaitlist: (item: Omit<WaitlistItem, 'id' | 'addedAt'>) => void;
+  removeFromWaitlist: (id: number) => void;
   login: (email: string) => void;
   signup: (email: string) => void;
   updateProfile: (profile: UserProfile) => void;
@@ -88,6 +120,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [budgets, setBudgets] = useState<Budget[]>(() => {
     const saved = localStorage.getItem('clario_budgets');
     return saved ? JSON.parse(saved) : [];
+  });
+  const [procedures, setProcedures] = useState<Procedure[]>(() => {
+    const saved = localStorage.getItem('clario_procedures');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, name: 'Limpeza Simples (Profilaxia)', category: 'Prevenção', price: 150 },
+      { id: 2, name: 'Restauração Resina', category: 'Dentística', price: 250 },
+      { id: 3, name: 'Extração Simples', category: 'Cirurgia', price: 300 },
+      { id: 4, name: 'Clareamento Consultório', category: 'Estética', price: 800 }
+    ];
+  });
+  const [labWorks, setLabWorks] = useState<LabWork[]>(() => {
+    const saved = localStorage.getItem('clario_labworks');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [waitlist, setWaitlist] = useState<WaitlistItem[]>(() => {
+    const saved = localStorage.getItem('clario_waitlist');
+    return saved ? JSON.parse(saved) : [];
+  });
+  
+  const [campaigns, setCampaigns] = useState<CRMCampaign[]>(() => {
+    const saved = localStorage.getItem('clario_campaigns');
+    return saved ? JSON.parse(saved) : [
+      { id: '1', name: 'Lembrete de Aniversário', type: 'birthday', status: 'active', message: 'Olá [NOME], a Clário Clínica deseja um feliz aniversário! Temos um presente para você...' },
+      { id: '2', name: 'Retorno 6 Meses', type: 'retention', status: 'active', message: 'Olá [NOME], faz 6 meses desde sua última limpeza. Que tal agendar seu retorno?' }
+    ];
+  });
+  
+  const [professionals, setProfessionals] = useState<Professional[]>(() => {
+    const saved = localStorage.getItem('clario_professionals');
+    return saved ? JSON.parse(saved) : [
+      { id: '1', name: 'Dr. Cláudio Silva', specialty: 'Clínico Geral', commission: 40, active: true }
+    ];
   });
   
   const [userProfile, setUserProfile] = useState<UserProfile | null>(() => {
@@ -126,6 +190,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     localStorage.setItem('clario_budgets', JSON.stringify(budgets));
   }, [budgets]);
+
+  useEffect(() => {
+    localStorage.setItem('clario_procedures', JSON.stringify(procedures));
+  }, [procedures]);
+
+  useEffect(() => {
+    localStorage.setItem('clario_labworks', JSON.stringify(labWorks));
+  }, [labWorks]);
+
+  useEffect(() => {
+    localStorage.setItem('clario_waitlist', JSON.stringify(waitlist));
+  }, [waitlist]);
 
   useEffect(() => {
     localStorage.setItem('clarioapp_profile', JSON.stringify(userProfile));
@@ -190,6 +266,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAppointments(prev => prev.map(a => a.id === id ? { ...a, ...data } : a));
   };
 
+  const deleteAppointment = (id: number) => {
+    setAppointments(prev => prev.filter(a => a.id !== id));
+  };
+
   const updateAppointmentStatus = (id: number, status: Appointment['status'] | 'Finalizado') => {
     setAppointments(prev => prev.map(a => a.id === id ? { ...a, status: status as any } : a));
   };
@@ -202,6 +282,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
       status: 'Ativo'
     };
     setInstallments(prev => [newPlan, ...prev]);
+
+    // If linked to an appointment, mark it as Parcelado
+    if (plan.appointmentId) {
+      setAppointments(prev => prev.map(a => a.id === plan.appointmentId ? { ...a, paymentStatus: 'Parcelado' } : a));
+    }
+
+    // Remove any 'pending' transaction that matches this patient and amount 
+    // OR matches the specific appointmentId to avoid double counting "A Receber"
+    setTransactions(prev => prev.filter(t => 
+      !(t.type === 'pending' && (
+        (t.patientId === plan.patientId && Math.abs(t.amount - plan.totalValue) < 0.01) ||
+        (plan.appointmentId && t.appointmentId === plan.appointmentId)
+      ))
+    ));
+    
+    // Also clear Inadimplente status if it was set
+    setPatients(prev => prev.map(p => 
+      p.id === plan.patientId ? { ...p, status: 'Ativo' } : p
+    ));
   };
 
   const updateInstallmentPlan = (id: number, data: Partial<InstallmentPlan>) => {
@@ -278,10 +377,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateAppointmentStatus(appointmentId, 'Finalizado' as any);
 
     // 2. Add Clinical Evolution
+    const prof = professionals.find(p => p.id === appointment.professionalId);
     updatePatientHistory(appointment.patientId, {
       date: new Date().toLocaleDateString('pt-BR'),
       description: evolution,
-      professional: userProfile?.name || 'Cirurgião Dentista'
+      professional: prof?.name || userProfile?.name || 'Cirurgião Dentista'
     });
 
     // 3. Handle Payment
@@ -300,29 +400,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
         date: appointment.date,
         type: 'pending',
         category: 'Procedimento',
-        patientId: appointment.patientId
+        patientId: appointment.patientId,
+        appointmentId: appointment.id
       });
     }
   };
 
   const confirmPayment = (id: number) => {
-    setAppointments(prev => prev.map(a => {
-      if (a.id === id) {
-        // Find appointment to create a transaction
-        if (a.value && a.paymentStatus !== 'Pago') {
-          addTransaction({
-            name: `Pgto: ${a.patientName} (${a.procedure})`,
-            amount: a.value,
-            date: new Date().toISOString().split('T')[0],
-            type: 'income',
-            category: 'Procedimento',
-            patientId: a.patientId
-          });
-        }
-        return { ...a, paymentStatus: 'Pago' };
+    // 1. Update Appointment Status
+    setAppointments(prev => prev.map(a => a.id === id ? { ...a, paymentStatus: 'Pago' } : a));
+    
+    // 2. Handle Transaction Transition
+    setTransactions(prev => {
+      // We use the appointments from outer scope which might be stale in a batch update,
+      // but in this state architecture it's generally okay since confirmPayment is usually triggered by user action.
+      const appointment = appointments.find(a => a.id === id);
+      if (!appointment) return prev;
+
+      const existingPendingIndex = prev.findIndex(t => t.appointmentId === id && t.type === 'pending');
+      
+      if (existingPendingIndex > -1) {
+        // Update the existing pending transaction to income
+        const updated = [...prev];
+        updated[existingPendingIndex] = {
+          ...updated[existingPendingIndex],
+          type: 'income',
+          name: `Pgto: ${appointment.patientName} (${appointment.procedure})`,
+          date: new Date().toISOString().split('T')[0]
+        };
+        return updated;
+      } else {
+        // Add new income transaction if none was pending
+        const newTransaction: Transaction = {
+          id: Date.now(),
+          name: `Pgto: ${appointment.patientName} (${appointment.procedure})`,
+          amount: appointment.value || 0,
+          date: new Date().toISOString().split('T')[0],
+          type: 'income',
+          category: 'Procedimento',
+          patientId: appointment.patientId,
+          appointmentId: appointment.id
+        };
+        return [newTransaction, ...prev];
       }
-      return a;
-    }));
+    });
   };
 
   const addTransaction = (transaction: Omit<Transaction, 'id'>) => {
@@ -373,6 +494,81 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDocuments(prev => prev.filter(doc => doc.id !== id));
   };
 
+  const addProcedure = (procedure: Omit<Procedure, 'id'>) => {
+    const newProcedure = { ...procedure, id: Date.now() };
+    setProcedures(prev => [newProcedure, ...prev]);
+  };
+
+  const updateProcedure = (id: number, data: Partial<Procedure>) => {
+    setProcedures(prev => prev.map(p => p.id === id ? { ...p, ...data } : p));
+  };
+
+  const deleteProcedure = (id: number) => {
+    setProcedures(prev => prev.filter(p => p.id !== id));
+  };
+
+  const addLabWork = (labWork: Omit<LabWork, 'id'>) => {
+    const newLabWork = { ...labWork, id: Date.now() };
+    setLabWorks(prev => [newLabWork, ...prev]);
+  };
+
+  const updateLabWork = (id: number, data: Partial<LabWork>) => {
+    setLabWorks(prev => prev.map(l => l.id === id ? { ...l, ...data } : l));
+  };
+
+  const deleteLabWork = (id: number) => {
+    setLabWorks(prev => prev.filter(l => l.id !== id));
+  };
+
+  const addToWaitlist = (item: Omit<WaitlistItem, 'id' | 'addedAt'>) => {
+    const newItem = { 
+      ...item, 
+      id: Date.now(), 
+      addedAt: new Date().toLocaleDateString('pt-BR') 
+    };
+    setWaitlist(prev => [...prev, newItem]);
+  };
+
+  const removeFromWaitlist = (id: number) => {
+    setWaitlist(prev => prev.filter(item => item.id !== id));
+  };
+
+  const addPatientMedia = (patientId: number, media: Omit<PatientMedia, 'id'>) => {
+    const newMedia: PatientMedia = { ...media, id: Math.random().toString(36).substr(2, 9) };
+    setPatients(prev => prev.map(p => {
+      if (p.id === patientId) {
+        return { ...p, media: [...(p.media || []), newMedia] };
+      }
+      return p;
+    }));
+  };
+
+  const deletePatientMedia = (patientId: number, mediaId: string) => {
+    setPatients(prev => prev.map(p => {
+      if (p.id === patientId) {
+        return { ...p, media: (p.media || []).filter(m => m.id !== mediaId) };
+      }
+      return p;
+    }));
+  };
+
+  const updateCampaign = (id: string, data: Partial<CRMCampaign>) => {
+    setCampaigns(prev => prev.map(c => c.id === id ? { ...c, ...data } : c));
+  };
+
+  const addProfessional = (prof: Omit<Professional, 'id'>) => {
+    const newProf = { ...prof, id: Math.random().toString(36).substr(2, 9) };
+    setProfessionals(prev => [...prev, newProf]);
+  };
+
+  const updateProfessional = (id: string, data: Partial<Professional>) => {
+    setProfessionals(prev => prev.map(p => p.id === id ? { ...p, ...data } : p));
+  };
+
+  const deleteProfessional = (id: string) => {
+    setProfessionals(prev => prev.filter(p => p.id !== id));
+  };
+
   return (
     <AppContext.Provider value={{
       patients,
@@ -386,6 +582,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deletePatient,
       addAppointment,
       updateAppointment,
+      deleteAppointment,
       updateAppointmentStatus,
       confirmPayment,
       addTransaction,
@@ -404,6 +601,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addBudget,
       updateBudget,
       deleteBudget,
+      procedures,
+      addProcedure,
+      updateProcedure,
+      deleteProcedure,
+      labWorks,
+      addLabWork,
+      updateLabWork,
+      deleteLabWork,
+      waitlist,
+      addToWaitlist,
+      removeFromWaitlist,
       updatePatientHistory,
       updateToothStatus,
       updateAnamnese,
@@ -411,7 +619,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       login,
       signup,
       updateProfile,
-      logout
+      logout,
+      campaigns,
+      updateCampaign,
+      addPatientMedia,
+      deletePatientMedia,
+      professionals,
+      addProfessional,
+      updateProfessional,
+      deleteProfessional
     }}>
       {children}
     </AppContext.Provider>

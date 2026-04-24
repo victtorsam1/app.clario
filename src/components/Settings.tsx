@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Button, Card, Badge, Input, Select, cn } from './UI';
+import { Button, Card, Badge, Input, Select, cn, Modal } from './UI';
 import { useApp } from '../context/AppContext';
 import { 
   User, 
@@ -16,12 +16,15 @@ import {
   CheckCircle2, 
   Sparkles,
   ArrowRight,
-  Check
+  Check,
+  Plus,
+  Trash2,
+  Users
 } from 'lucide-react';
 
 export function Settings() {
-  const { userProfile, updateProfile } = useApp();
-  const [activeTab, setActiveTab] = useState<'profile' | 'plans'>('profile');
+  const { userProfile, updateProfile, procedures, addProcedure, updateProcedure, deleteProcedure, professionals, addProfessional, updateProfessional, deleteProfessional } = useApp();
+  const [activeTab, setActiveTab] = useState<'profile' | 'plans' | 'procedures' | 'professionals'>('profile');
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'quarterly' | 'annual'>('quarterly');
   const [isUpdating, setIsUpdating] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -31,6 +34,34 @@ export function Settings() {
     cro: userProfile?.cro || '',
     clinicName: userProfile?.clinicName || ''
   });
+
+  const [isProcedureModalOpen, setIsProcedureModalOpen] = useState(false);
+  const [isAddingProf, setIsAddingProf] = useState(false);
+  const [editingProcedure, setEditingProcedure] = useState<any>(null);
+  const [procedureFormData, setProcedureFormData] = useState({
+    name: '',
+    category: 'Dentística',
+    price: ''
+  });
+
+  const handleProcedureSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const data = {
+      name: procedureFormData.name,
+      category: procedureFormData.category,
+      price: Number(procedureFormData.price) || 0
+    };
+
+    if (editingProcedure) {
+      updateProcedure(editingProcedure.id, data);
+    } else {
+      addProcedure(data);
+    }
+    
+    setIsProcedureModalOpen(false);
+    setEditingProcedure(null);
+    setProcedureFormData({ name: '', category: 'Dentística', price: '' });
+  };
 
   // Sync profile data if userProfile updates
   React.useEffect(() => {
@@ -142,6 +173,24 @@ export function Settings() {
             )}
           >
             <User size={14} /> Dados da Clínica
+          </button>
+          <button
+            onClick={() => setActiveTab('procedures')}
+            className={cn(
+              "flex-1 md:flex-none px-4 md:px-6 py-2 md:py-2.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black transition-all flex items-center justify-center gap-2 whitespace-nowrap",
+              activeTab === 'procedures' ? "bg-white text-teal-600 shadow-sm" : "text-gray-400 hover:text-gray-600"
+            )}
+          >
+            <ClipboardList size={14} /> Procedimentos
+          </button>
+          <button
+            onClick={() => setActiveTab('professionals')}
+            className={cn(
+              "flex-1 md:flex-none px-4 md:px-6 py-2 md:py-2.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black transition-all flex items-center justify-center gap-2 whitespace-nowrap",
+              activeTab === 'professionals' ? "bg-white text-teal-600 shadow-sm" : "text-gray-400 hover:text-gray-600"
+            )}
+          >
+            <Users size={14} /> Profissionais
           </button>
           <button
             onClick={() => setActiveTab('plans')}
@@ -268,6 +317,174 @@ export function Settings() {
                 </div>
               </form>
             </Card>
+          </motion.div>
+        ) : activeTab === 'professionals' ? (
+          <motion.div
+            key="professionals"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="space-y-6"
+          >
+            <div className="flex justify-between items-center bg-white p-6 rounded-[32px] border border-gray-100 shadow-sm">
+              <div>
+                <h3 className="font-display font-black text-gray-900">Corpo Clínico</h3>
+                <p className="text-xs text-gray-500 font-medium tracking-tight">Gerencie os dentistas e assistentes da sua clínica.</p>
+              </div>
+              <Button variant="teal" size="sm" className="hidden sm:flex" onClick={() => setIsAddingProf(true)}>
+                <Plus size={14} /> Novo Profissional
+              </Button>
+              <button 
+                className="sm:hidden p-2 bg-teal-600 text-white rounded-lg shadow-lg"
+                onClick={() => setIsAddingProf(true)}
+              >
+                <Plus size={20} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {professionals.map(prof => (
+                <Card key={prof.id} className="p-6 relative group overflow-hidden">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center text-teal-600 font-black text-xs">
+                      {prof.name.split(' ').map(n => n[0]).join('')}
+                    </div>
+                    <div>
+                      <h4 className="font-display font-bold text-gray-900">{prof.name}</h4>
+                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{prof.specialty}</p>
+                    </div>
+                  </div>
+                  <div className="flex justify-between items-center pt-4 border-t border-gray-50 mt-4">
+                    <div>
+                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Comissão</p>
+                      <p className="text-sm font-black text-teal-600">{prof.commission}%</p>
+                    </div>
+                    <div className="flex gap-2">
+                       <button onClick={() => deleteProfessional(prof.id)} className="p-2 text-red-300 hover:text-red-500 transition-colors">
+                         <Trash2 size={16} />
+                       </button>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            {isAddingProf && (
+              <Modal isOpen={isAddingProf} onClose={() => setIsAddingProf(false)} title="Novo Profissional">
+                <form 
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const formData = new FormData(e.currentTarget);
+                    addProfessional({
+                      name: formData.get('name') as string,
+                      specialty: formData.get('specialty') as string,
+                      commission: Number(formData.get('commission')),
+                      active: true
+                    });
+                    setIsAddingProf(false);
+                  }}
+                  className="space-y-4"
+                >
+                  <Input label="Nome Completo" name="name" required placeholder="Ex: Dr. Fulano de Tal" />
+                  <Input label="Especialidade" name="specialty" required placeholder="Ex: Ortodontia" />
+                  <Input label="Comissão (%)" name="commission" type="number" required placeholder="Ex: 40" />
+                  <div className="flex gap-2 pt-4">
+                    <Button type="button" variant="ghost" className="flex-1" onClick={() => setIsAddingProf(false)}>Cancelar</Button>
+                    <Button type="submit" variant="teal" className="flex-1">Adicionar</Button>
+                  </div>
+                </form>
+              </Modal>
+            )}
+          </motion.div>
+        ) : activeTab === 'procedures' ? (
+          <motion.div
+            key="procedures"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold text-gray-800">Catálogo de Procedimentos</h3>
+              <Button variant="teal" onClick={() => setIsProcedureModalOpen(true)}>
+                <Plus size={16} /> Novo Procedimento
+              </Button>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {procedures.map(p => (
+                <Card key={p.id} className="hover:border-teal-200 transition-all group relative overflow-hidden">
+                  <div className="flex justify-between items-start mb-4">
+                    <Badge variant="gray" className="bg-gray-100 text-gray-500 border-none">{p.category}</Badge>
+                    <div className="font-display font-black text-teal-600 text-lg">
+                      R$ {p.price.toLocaleString('pt-BR')}
+                    </div>
+                  </div>
+                  <h4 className="font-bold text-gray-800 mb-6">{p.name}</h4>
+                  <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button 
+                      variant="ghost" 
+                      className="h-8 px-2 text-xs"
+                      onClick={() => {
+                        setEditingProcedure(p);
+                        setProcedureFormData({ name: p.name, category: p.category, price: p.price.toString() });
+                        setIsProcedureModalOpen(true);
+                      }}
+                    >
+                      Editar
+                    </Button>
+                    <Button 
+                      variant="ghost" 
+                      className="h-8 px-2 text-xs text-red-500 hover:bg-red-50"
+                      onClick={() => deleteProcedure(p.id)}
+                    >
+                      Excluir
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            <Modal 
+              isOpen={isProcedureModalOpen} 
+              onClose={() => setIsProcedureModalOpen(false)} 
+              title={editingProcedure ? "Editar Procedimento" : "Novo Procedimento"}
+            >
+              <form onSubmit={handleProcedureSubmit} className="space-y-4">
+                <Input 
+                  label="Nome do Procedimento *"
+                  required
+                  value={procedureFormData.name}
+                  onChange={(e) => setProcedureFormData({...procedureFormData, name: e.target.value})}
+                />
+                <Select 
+                  label="Categoria"
+                  value={procedureFormData.category}
+                  onChange={(e) => setProcedureFormData({...procedureFormData, category: e.target.value})}
+                  options={[
+                    { value: 'Prevenção', label: 'Prevenção' },
+                    { value: 'Dentística', label: 'Dentística' },
+                    { value: 'Cirurgia', label: 'Cirurgia' },
+                    { value: 'Estética', label: 'Estética' },
+                    { value: 'Ortodontia', label: 'Ortodontia' },
+                    { value: 'Implante', label: 'Implante' },
+                    { value: 'Prótese', label: 'Prótese' },
+                    { value: 'Endodontia', label: 'Endodontia' }
+                  ]}
+                />
+                <Input 
+                  label="Preço Sugerido (R$)"
+                  type="number"
+                  value={procedureFormData.price}
+                  onChange={(e) => setProcedureFormData({...procedureFormData, price: e.target.value})}
+                />
+                <div className="flex gap-3 pt-6 border-t border-gray-50">
+                  <Button type="button" variant="ghost" className="flex-1 justify-center py-4 rounded-2xl" onClick={() => setIsProcedureModalOpen(false)}>Cancelar</Button>
+                  <Button type="submit" variant="teal" className="flex-1 justify-center py-4 rounded-2xl font-bold">
+                    Salvar Procedimento
+                  </Button>
+                </div>
+              </form>
+            </Modal>
           </motion.div>
         ) : (
           <motion.div

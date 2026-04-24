@@ -13,6 +13,14 @@ export interface UserProfile {
   planId?: 'starter' | 'profissional' | 'elite';
 }
 
+export interface Professional {
+  id: string;
+  name: string;
+  specialty: string;
+  commission: number; // percentage
+  active: boolean;
+}
+
 export interface ToothStatus {
   id: number; // Tooth number (1-32)
   condition: 'healthy' | 'decayed' | 'missing' | 'restored' | 'implant' | 'canal';
@@ -42,6 +50,23 @@ export interface Patient {
   history?: ClinicalEvent[];
   odontogram?: ToothStatus[];
   anamnese?: Anamnese;
+  media?: PatientMedia[];
+}
+
+export interface PatientMedia {
+  id: string;
+  url: string;
+  type: 'photo' | 'exam';
+  date: string;
+  label: string;
+}
+
+export interface CRMCampaign {
+  id: string;
+  name: string;
+  type: 'retention' | 'birthday' | 'reminder';
+  status: 'active' | 'inactive';
+  message: string;
 }
 
 export interface Budget {
@@ -64,7 +89,8 @@ export interface Appointment {
   status: 'Confirmado' | 'Pendente' | 'Cancelado' | 'Aguardando';
   procedure: string;
   value?: number;
-  paymentStatus?: 'Pago' | 'Pendente';
+  paymentStatus?: 'Pago' | 'Pendente' | 'Parcelado';
+  professionalId?: string;
 }
 
 export interface Transaction {
@@ -76,6 +102,8 @@ export interface Transaction {
   category: string;
   patientId?: number;
   installmentId?: number;
+  appointmentId?: number;
+  budgetId?: number;
 }
 
 export interface InstallmentPlan {
@@ -89,6 +117,7 @@ export interface InstallmentPlan {
   startDate: string;
   nextDueDate: string;
   status: 'Ativo' | 'Quitado' | 'Atrasado';
+  appointmentId?: number;
 }
 
 export interface StockItem {
@@ -99,6 +128,34 @@ export interface StockItem {
   minQuantity: number;
   unit: string;
   lastRestock: string;
+}
+
+export interface Procedure {
+  id: number;
+  name: string;
+  category: string;
+  price: number;
+}
+
+export interface LabWork {
+  id: number;
+  patientId: number;
+  patientName: string;
+  description: string;
+  labName: string;
+  sentDate: string;
+  dueDate: string;
+  cost: number;
+  status: 'Pendente' | 'Em Produção' | 'Recebido' | 'Entregue' | 'Atrasado';
+}
+
+export interface WaitlistItem {
+  id: number;
+  patientId: number;
+  patientName: string;
+  procedure: string;
+  preference: string;
+  addedAt: string;
 }
 
 export interface DocumentTemplate {

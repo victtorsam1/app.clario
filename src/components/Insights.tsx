@@ -91,6 +91,21 @@ export function Insights() {
     alert('Gere dados para exportar relatórios');
   };
 
+  // Professional Production Report
+  const { professionals } = useApp();
+  const professionalProduction = professionals.map(prof => {
+    const profAppointments = appointments.filter(a => a.professionalId === prof.id && (a.status === 'Confirmado' || (a.status as any) === 'Finalizado'));
+    const totalProduction = profAppointments.reduce((acc, a) => acc + (a.value || 0), 0);
+    const commission = (totalProduction * prof.commission) / 100;
+    
+    return {
+      ...prof,
+      production: totalProduction,
+      commission,
+      count: profAppointments.length
+    };
+  }).sort((a, b) => b.production - a.production);
+
   return (
     <motion.div 
       initial={{ opacity: 0, x: 20 }}
@@ -267,6 +282,52 @@ export function Insights() {
           </div>
         </Card>
       </div>
+
+      <Card title="Produção por Profissional" headerAction={<Badge variant="teal">{professionals.length} profissionais</Badge>}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left bg-gray-50/50">
+              <tr className="text-gray-400 font-bold uppercase text-[10px] tracking-widest">
+                <th className="py-4 px-6">Profissional</th>
+                <th className="py-4 px-6 text-center">Atendimentos</th>
+                <th className="py-4 px-6 text-center">Produção Bruta</th>
+                <th className="py-4 px-6 text-center">Comissão ({professionalProduction[0]?.commission ? 'Total' : 'Saldo'})</th>
+                <th className="py-4 px-6 text-right">Saldo Líquido (Clínica)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {professionalProduction.length > 0 ? professionalProduction.map(prof => (
+                <tr key={prof.id} className="hover:bg-gray-50 transition-colors">
+                  <td className="py-4 px-6 font-bold text-gray-800">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center text-[10px] font-black">
+                         {prof.name.split(' ').map(n => n[0]).join('')}
+                      </div>
+                      <div>
+                        <div className="leading-tight">{prof.name}</div>
+                        <div className="text-[10px] font-medium text-gray-400">{prof.specialty}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-4 px-6 text-center font-bold text-gray-500">{prof.count}</td>
+                  <td className="py-4 px-6 text-center font-display font-bold text-gray-800">R$ {prof.production.toLocaleString('pt-BR')}</td>
+                  <td className="py-4 px-6 text-center">
+                    <div className="font-display font-bold text-coral-500">R$ {prof.commission.toLocaleString('pt-BR')}</div>
+                    <div className="text-[9px] font-black text-gray-300 uppercase tracking-widest">({prof.commission > 0 ? prof.commission / prof.production * 100 : 0}%)</div>
+                  </td>
+                  <td className="py-4 px-6 text-right font-display font-black text-teal-600">
+                    R$ {(prof.production - prof.commission).toLocaleString('pt-BR')}
+                  </td>
+                </tr>
+              )) : (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-gray-300 text-[10px] font-black uppercase tracking-widest italic">Nenhum profissional com produção registrada</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </motion.div>
   );
 }

@@ -18,6 +18,7 @@ import { LandingPage } from './components/LandingPage';
 import { Login } from './components/Login';
 import { Onboarding } from './components/Onboarding';
 import { Settings } from './components/Settings';
+import { Marketing } from './components/Marketing';
 import { useApp } from './context/AppContext';
 
 export default function App() {
@@ -59,6 +60,7 @@ export default function App() {
       case 'estoque': return <Stock onNavigate={setActiveTab} />;
       case 'documentos': return <Documents />;
       case 'settings': return <Settings />;
+      case 'marketing': return <Marketing />;
       case 'insights': return <Insights onNavigate={setActiveTab} />;
       default: return <Dashboard onNavigate={setActiveTab} />;
     }
